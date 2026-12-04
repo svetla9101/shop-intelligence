@@ -1,0 +1,86 @@
+{
+  "ua": "web",
+  "profile": {},
+  "config": {},
+  "siteIsOffline": null,
+  "host": "emall.by",
+  "pageProps": {
+    "query": "\u0442\u0435\u043b\u0435\u0444\u043e\u043d",
+    "queryUuid": "80104a92-9650-45d2-a525-8518faebd843",
+    "listing": {
+      "taps": [],
+      "offers": [
+        {
+          "id": 332276,
+          "name": "\u0411\u0435\u0441\u043f\u0440\u043e\u0432\u043e\u0434\u043d\u044b\u0439 \u0442\u0435\u043b\u0435\u0444\u043e\u043d Panasonic KX-TG1611RUW",
+          "price": {
+            "price": 124,
+            "old_price": 0,
+            "discount": 0,
+            "is_red_price": false
+          },
+          "measure": {
+            "measure": "\u0448\u0442",
+            "division": 1
+          },
+          "images": [
+            {
+              "original_url_png": "https://cdn.ime.by/UserFiles/images/catalog/Goods/2276/00332276/norm/00332276.n_1.png",
+              "original_url_webp": "https://cdn.ime.by/UserFiles/images/catalog/Goods/2276/00332276/norm/00332276.n_1.png.webp"
+            }
+          ],
+          "seller": {
+            "id": 1,
+            "name": "Emall"
+          },
+          "stock": 10,
+          "rating": null,
+          "index": 0
+        },
+        {
+          "id": 9752164,
+          "name": "\u0411\u0435\u0441\u043f\u0440\u043e\u0432\u043e\u0434\u043d\u044b\u0439 \u0442\u0435\u043b\u0435\u0444\u043e\u043d Nokia 105 Dual SIM",
+          "price": {
+            "price": 56.9,
+            "old_price": 81.29,
+            "discount": 30,
+            "is_red_price": true
+          },
+          "measure": {
+            "measure": "\u0448\u0442",
+            "division": 1
+          },
+          "images": [
+            {
+              "original_url_png": "https://cdn.ime.by/UserFiles/images/catalog/Goods/2164/09752164/norm/09752164.n_0.png",
+              "original_url_webp": "https://cdn.ime.by/UserFiles/images/catalog/Goods/2164/09752164/norm/09752164.n_0.png.webp"
+            }
+          ],
+          "seller": {
+            "id": 5307,
+            "name": "DMS"
+          },
+          "stock": 29,
+          "rating": null,
+          "index": 1
+        }
+      ],
+      "category": null,
+      "categories": [],
+      "pagination": {
+        "current_page": 1,
+        "total_pages": 31,
+        "count": 1860
+      },
+      "zeroQueries": false,
+      "redirectUrl": null,
+      "provider": "vera"
+    },
+    "seo": {
+      "title": "\u041f\u043e\u0438\u0441\u043a: \u0442\u0435\u043b\u0435\u0444\u043e\u043d",
+      "description": "\u041f\u043e\u0438\u0441\u043a \u0442\u043e\u0432\u0430\u0440\u043e\u0432 \u043f\u043e \u0437\u0430\u043f\u0440\u043e\u0441\u0443",
+      "h1": ""
+    }
+  },
+  "__N_SSP": true
+}

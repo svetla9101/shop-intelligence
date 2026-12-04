@@ -1,0 +1,55 @@
+{
+  "ua": "web",
+  "profile": {},
+  "config": {},
+  "siteIsOffline": null,
+  "host": "emall.by",
+  "pageProps": {
+    "offer": {
+      "id": 332276,
+      "name": "Беспроводной телефон Panasonic KX-TG1611RUW",
+      "brand": {
+        "id": 1,
+        "name": "Panasonic"
+      },
+      "description": "Беспроводной радиотелефон с цифровой технологией GAP",
+      "price": {
+        "price": 124,
+        "old_price": 149,
+        "discount": 17,
+        "is_red_price": false
+      },
+      "measure": {
+        "measure": "шт",
+        "division": 1
+      },
+      "images": [
+        {
+          "original_url_png": "https://cdn.ime.by/UserFiles/images/catalog/Goods/2276/00332276/norm/00332276.n_1.png",
+          "original_url_webp": "https://cdn.ime.by/UserFiles/images/catalog/Goods/2276/00332276/norm/00332276.n_1.png.webp"
+        }
+      ],
+      "seller": {
+        "id": 1,
+        "name": "Emall"
+      },
+      "stock": 10,
+      "rating": null,
+      "characteristics": [
+        {
+          "name": "Тип",
+          "value": "Беспроводной"
+        },
+        {
+          "name": "Бренд",
+          "value": "Panasonic"
+        },
+        {
+          "name": "Цвет",
+          "value": "Белый"
+        }
+      ]
+    }
+  },
+  "__N_SSP": true
+}
