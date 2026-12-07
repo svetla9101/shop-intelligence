@@ -1,10 +1,11 @@
 from typing import List, Optional
 from datetime import datetime
 
-from app.database.base import SessionLocal, init_db
+from app.database.base import SessionLocal
 from app.database.models import PriceHistory, Product
 from app.exceptions import DatabaseError, EmptyResultsError, ProductNotFoundError
 from app.logging import get_logger
+from app.providers.base import SearchResult
 from app.providers.registry import registry
 
 logger = get_logger(__name__)
@@ -64,9 +65,8 @@ class SearchService:
     def __init__(self, shop_name: str = "emall"):
         self.shop_name = shop_name
         self._cache: dict = {}
-        init_db()
 
-    async def search(self, query: str, page: int = 1) -> List[Product]:
+    async def search(self, query: str, page: int = 1) -> SearchResult:
         """Search for products, using cache when available."""
         cache_key = f"{self.shop_name}:{query.lower()}:{page}"
 
@@ -76,18 +76,26 @@ class SearchService:
 
         provider = registry.get(self.shop_name)
         try:
-            products = await provider.search(query, page)
+            result = await provider.search(query, page)
         except EmptyResultsError:
             raise
         except Exception as exc:
             logger.error("Provider search failed: %s", exc)
             raise
 
-        saved_products = self._save_products(products)
+        saved_products = self._save_products(result.products)
 
-        self._cache[cache_key] = saved_products
+        search_result = SearchResult(
+            products=saved_products,
+            total=result.total,
+            page=result.page,
+            total_pages=result.total_pages,
+            page_size=result.page_size,
+        )
 
-        return saved_products
+        self._cache[cache_key] = search_result
+
+        return search_result
 
     def _save_products(self, products: List[Product]) -> List[Product]:
         """Save or update products in the database.

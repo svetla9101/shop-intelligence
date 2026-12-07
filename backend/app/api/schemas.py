@@ -54,10 +54,6 @@ class ProductBase(BaseModel):
     raw_offer: Optional[Any] = None
 
 
-class ProductCreate(ProductBase):
-    pass
-
-
 class ProductResponse(ProductBase):
     id: int
     created_at: Optional[datetime] = None
@@ -76,7 +72,7 @@ class PriceHistoryItem(BaseModel):
 
 
 class ProductDetailResponse(ProductResponse):
-    price_history: List[PriceHistoryItem] = []
+    price_history: List[PriceHistoryItem] = Field(default_factory=list)
 
 
 class SearchRequest(BaseModel):
@@ -88,6 +84,8 @@ class SearchResponse(BaseModel):
     query: str
     page: int
     total: int
+    total_pages: int
+    page_size: int
     products: List[ProductResponse]
 
 

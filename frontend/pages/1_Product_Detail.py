@@ -1,7 +1,8 @@
 """Product Detail page - loaded via URL query param ?id=NNN."""
 import sys
 import os
-from urllib.parse import quote
+import html
+from urllib.parse import quote, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
@@ -19,6 +20,7 @@ st.set_page_config(
 
 DETAIL_CSS = """
 <style>
+.detail-title { font-size: 1.6rem; font-weight: 700; color: #222; margin: 0.2rem 0 0.6rem 0; line-height: 1.3; }
 .detail-img-box { height: 300px; width: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #f7f7f7; border-radius: 10px; border: 1px solid #e2e2e2; }
 .detail-img-box img { max-height: 300px; max-width: 100%; object-fit: contain; }
 .detail-img-empty { color: #ccc; font-size: 48px; }
@@ -46,18 +48,22 @@ def _fmt_dt(value):
         return str(value)
 
 
+def _md_cell(value):
+    return html.escape(str(value)).replace("|", "\\|")
+
+
 def _field(label, value):
     if value is None or value == "":
         return
-    st.markdown('<div class="field-label">' + label + '</div>', unsafe_allow_html=True)
-    st.markdown('<div class="field-value">' + str(value) + '</div>', unsafe_allow_html=True)
+    st.markdown('<div class="field-label">' + html.escape(str(label)) + '</div>', unsafe_allow_html=True)
+    st.markdown('<div class="field-value">' + html.escape(str(value)) + '</div>', unsafe_allow_html=True)
 
 
 def _kv_table(rows):
     rows = [(k, v) for k, v in rows if v is not None and v != ""]
     if not rows:
         return
-    body = "\n".join("| " + str(k) + " | " + str(v) + " |" for k, v in rows)
+    body = "\n".join("| " + _md_cell(k) + " | " + _md_cell(v) + " |" for k, v in rows)
     st.markdown(
         "| \u0425\u0430\u0440\u0430\u043a\u0442\u0435\u0440\u0438\u0441\u0442\u0438\u043a\u0430 | \u0417\u043d\u0430\u0447\u0435\u043d\u0438\u0435 |\n|---|---|\n" + body,
         unsafe_allow_html=True,
@@ -94,8 +100,23 @@ def _image_url(value):
     return None
 
 
+def _safe_url(url):
+    if not isinstance(url, str):
+        return None
+    try:
+        parsed = urlparse(url)
+    except Exception:
+        return None
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        return url
+    return None
+
+
 def _img_tag(url, extra=""):
-    return "<img src=\"" + url + "\" onerror=\"this.onerror=null;var s=this.src;if(s.endsWith('.webp')){this.src=s.slice(0,-5)}else{this.src=s+'.webp'}\"" + extra + " />"
+    safe = _safe_url(url)
+    if not safe:
+        return ""
+    return "<img src=\"" + html.escape(safe, quote=True) + "\" onerror=\"this.onerror=null;var s=this.src;if(s.endsWith('.webp')){this.src=s.slice(0,-5)}else{this.src=s+'.webp'}\"" + extra + " />"
 
 
 client = get_client()
@@ -160,7 +181,8 @@ if product is not None:
         images = [product.get("image_url")]
 
     title = product.get("title")
-    st.header(title if title else "\u0422\u043e\u0432\u0430\u0440 " + str(product.get("id")))
+    _title_text = title if title else "\u0422\u043e\u0432\u0430\u0440 " + str(product.get("id"))
+    st.markdown('<div class="detail-title">' + html.escape(str(_title_text)) + '</div>', unsafe_allow_html=True)
 
     col_img, col_info = st.columns([1, 2])
 
@@ -219,17 +241,17 @@ if product is not None:
         discount = product.get("discount")
 
         if price is not None:
-            html = '<div><span class="price-current">\U0001F4B0 ' + str(price) + " " + currency + "</span>"
+            price_html = '<div><span class="price-current">\U0001F4B0 ' + html.escape(str(price)) + " " + html.escape(str(currency)) + "</span>"
             if old_price:
-                html += '<span class="price-old">' + str(old_price) + "</span>"
+                price_html += '<span class="price-old">' + html.escape(str(old_price)) + "</span>"
             if discount:
-                html += '<span class="discount-badge">-' + str(discount) + "%</span>"
+                price_html += '<span class="discount-badge">-' + html.escape(str(discount)) + "%</span>"
             measure_info = product.get("measure")
             unit = measure_info.get("measure") if isinstance(measure_info, dict) else None
             if unit:
-                html += '<span class="price-unit">\u0437\u0430 ' + str(unit) + "</span>"
-            html += "</div>"
-            st.markdown(html, unsafe_allow_html=True)
+                price_html += '<span class="price-unit">\u0437\u0430 ' + html.escape(str(unit)) + "</span>"
+            price_html += "</div>"
+            st.markdown(price_html, unsafe_allow_html=True)
         else:
             st.markdown(
                 '<div class="field-value">\U0001F4B0 \u0426\u0435\u043d\u0430 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430</div>',
@@ -248,18 +270,18 @@ if product is not None:
 
         _field("\u041c\u0430\u0433\u0430\u0437\u0438\u043d", product.get("shop"))
         _field("\u041f\u0440\u043e\u0434\u0430\u0432\u0435\u0446", product.get("seller"))
-        seller_img = _image_url(_nested(raw, "seller", "image"))
+        seller_img = _safe_url(_image_url(_nested(raw, "seller", "image")))
         if seller_img:
             st.image(seller_img, width=48)
         _field("\u0421\u0442\u0440\u0430\u043d\u0430", product.get("country"))
         _field("External ID", product.get("external_id"))
 
-        url = product.get("url")
+        url = _safe_url(product.get("url"))
         if url:
             st.markdown('<div class="field-label">\u0421\u0441\u044b\u043b\u043a\u0430</div>', unsafe_allow_html=True)
             st.markdown(
-                '<div class="field-value"><a href="' + url
-                + '" target="_blank">\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u043d\u0430 emall.by \u2197</a></div>',
+                '<div class="field-value"><a href="' + html.escape(url, quote=True)
+                + '" target="_blank" rel="noopener noreferrer">\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u043d\u0430 emall.by \u2197</a></div>',
                 unsafe_allow_html=True,
             )
 
@@ -273,7 +295,7 @@ if product is not None:
         for b in badges:
             name = b.get("name") if isinstance(b, dict) else b
             if name:
-                parts.append('<span class="badge">' + str(name) + "</span>")
+                parts.append('<span class="badge">' + html.escape(str(name)) + "</span>")
         if parts:
             st.markdown("".join(parts), unsafe_allow_html=True)
 

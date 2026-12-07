@@ -1,7 +1,19 @@
 from abc import ABC, abstractmethod
-from typing import List, Optional
+from dataclasses import dataclass
+from typing import List
 
 from app.database.models import Product
+
+
+@dataclass
+class SearchResult:
+    """Provider search outcome with pagination metadata."""
+
+    products: List[Product]
+    total: int
+    page: int
+    total_pages: int
+    page_size: int
 
 
 class BaseProvider(ABC):
@@ -17,7 +29,7 @@ class BaseProvider(ABC):
         """Return the shop identifier (e.g. 'emall')."""
 
     @abstractmethod
-    async def search(self, query: str, page: int = 1) -> List[Product]:
+    async def search(self, query: str, page: int = 1) -> SearchResult:
         """Search for products by query string.
 
         Args:
@@ -25,7 +37,7 @@ class BaseProvider(ABC):
             page: Page number (1-based).
 
         Returns:
-            List of Product model instances.
+            SearchResult with products and pagination metadata.
         """
 
     @abstractmethod

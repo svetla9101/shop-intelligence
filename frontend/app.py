@@ -1,14 +1,15 @@
 """Shop Intelligence - main Streamlit app."""
 import sys
 import os
-from urllib.parse import quote
+import html
+from urllib.parse import quote, urlparse
 
 sys.path.insert(0, os.path.dirname(__file__))
 
 import streamlit as st
 
 from api.client import get_client, APIError
-from config import APP_TITLE, APP_ICON, PAGE_SIZE, STREAMLIT_BASE_URL
+from config import APP_TITLE, APP_ICON, STREAMLIT_BASE_URL
 
 st.set_page_config(
     page_title=APP_TITLE,
@@ -181,15 +182,28 @@ div[data-testid="stHorizontalBlock"] { gap: 0.5rem; align-items: flex-start; }
 """
 
 
+def _safe_url(url):
+    if not isinstance(url, str):
+        return None
+    try:
+        parsed = urlparse(url)
+    except Exception:
+        return None
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        return url
+    return None
+
+
 def _card_image_html(image_url):
-    if image_url:
-        return '<div class="card-img"><img src="' + image_url + '" /></div>'
+    safe = _safe_url(image_url)
+    if safe:
+        return '<div class="card-img"><img src="' + html.escape(safe, quote=True) + '" /></div>'
     return '<div class="card-img card-img-empty">\U0001F4F7</div>'
 
 
 def _card_meta_html(icon, text):
     if text:
-        return '<div class="card-meta">' + icon + ' ' + text + '</div>'
+        return '<div class="card-meta">' + icon + ' ' + html.escape(str(text)) + '</div>'
     return '<div class="card-meta-empty"></div>'
 
 
@@ -205,23 +219,23 @@ def render_product_card(prod, query=None, page=None):
 
     parts = ['<div class="product-card">']
     parts.append(_card_image_html(image_url))
-    parts.append('<div class="card-title">' + title + '</div>')
+    parts.append('<div class="card-title">' + html.escape(str(title)) + '</div>')
 
     if price is not None:
-        parts.append('<div class="card-price">\U0001F4B0 ' + str(price) + ' ' + currency + '</div>')
+        parts.append('<div class="card-price">\U0001F4B0 ' + html.escape(str(price)) + ' ' + html.escape(str(currency)) + '</div>')
     else:
         parts.append('<div class="card-price">\u2014</div>')
 
     parts.append(_card_meta_html('\U0001F3F7\uFE0F', brand))
     parts.append(_card_meta_html('\U0001F3EA', seller))
-    parts.append('<div class="card-id">ID: ' + str(pid) + ' | emall: ' + external_id + '</div>')
+    parts.append('<div class="card-id">ID: ' + html.escape(str(pid)) + ' | emall: ' + html.escape(str(external_id)) + '</div>')
 
     link_url = STREAMLIT_BASE_URL + '/Product_Detail?id=' + str(pid)
     if query:
         link_url += '&q=' + quote(query)
     if page:
         link_url += '&page=' + str(page)
-    parts.append('<a href="' + link_url + '" target="_blank" class="card-btn">\u041F\u043E\u0434\u0440\u043E\u0431\u043D\u0435\u0435 \u2192</a>')
+    parts.append('<a href="' + html.escape(link_url, quote=True) + '" target="_blank" class="card-btn">\u041F\u043E\u0434\u0440\u043E\u0431\u043D\u0435\u0435 \u2192</a>')
     parts.append('</div>')
 
     st.markdown(''.join(parts), unsafe_allow_html=True)
@@ -296,6 +310,7 @@ def main():
     if result is not None:
         products = result.get("products", [])
         total = result.get("total", 0)
+        total_pages = result.get("total_pages", 1)
         current_page = result.get("page", 1)
         res_query = result.get("query")
         st.subheader("Results: " + str(total) + " products")
@@ -308,7 +323,7 @@ def main():
 
             # Compact pagination via ul/li (no fabricated page numbers)
             st.markdown("---")
-            has_next = len(products) >= PAGE_SIZE
+            has_next = current_page < total_pages
 
             def _page_url(p):
                 return STREAMLIT_BASE_URL + "/?q=" + quote(res_query or "") + "&page=" + str(p)

@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Path, status
 
-from app.api.schemas import ErrorResponse, ProductDetailResponse, ProductResponse
+from app.api.schemas import ErrorResponse, ProductDetailResponse
 from app.exceptions import ProductNotFoundError
 from app.logging import get_logger
 from app.services.search_service import SearchService

@@ -7,10 +7,15 @@ settings = get_settings()
 
 from sqlalchemy.pool import StaticPool
 
+# File-based SQLite uses SQLAlchemy's default pool (QueuePool): every request
+# checks out its own connection, so independent requests never share one
+# connection. StaticPool (single shared connection) is used only for the
+# in-memory test database, which is single-threaded in the test suite.
 engine = create_engine(
     settings.database_url,
     connect_args={"check_same_thread": False} if "sqlite" in settings.database_url else {},
     poolclass=StaticPool if "memory" in settings.database_url else None,
+    pool_pre_ping=True,
 )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

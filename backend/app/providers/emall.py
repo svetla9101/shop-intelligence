@@ -6,9 +6,9 @@ import httpx
 
 from app.config import get_settings
 from app.database.models import Product
-from app.exceptions import BuildIdError, EmptyResultsError, ProviderError, ScraperError
+from app.exceptions import BuildIdError, EmptyResultsError, ScraperError
 from app.logging import get_logger
-from app.providers.base import BaseProvider
+from app.providers.base import BaseProvider, SearchResult
 
 settings = get_settings()
 logger = get_logger(__name__)
@@ -350,8 +350,36 @@ class EmallProvider(BaseProvider):
                 f"No products found for query '{query}' on page {page}"
             )
 
-        logger.info("Found %d products for query=%r", len(products), query)
-        return products
+        listing = (data.get("pageProps") or {}).get("listing") or {}
+        pagination = listing.get("pagination") or {}
+
+        total = pagination.get("count")
+        if total is None:
+            total = len(products)
+        total = int(total)
+
+        page_size = pagination.get("page_size") or len(products)
+        page_size = int(page_size)
+
+        total_pages = pagination.get("total_pages")
+        if total_pages is None:
+            if page_size > 0:
+                total_pages = (total + page_size - 1) // page_size
+            else:
+                total_pages = 1
+        total_pages = max(1, int(total_pages))
+
+        logger.info(
+            "Found %d products for query=%r (total=%d, page=%d/%d)",
+            len(products), query, total, page, total_pages,
+        )
+        return SearchResult(
+            products=products,
+            total=total,
+            page=page,
+            total_pages=total_pages,
+            page_size=page_size,
+        )
 
     async def close(self) -> None:
         if self._owns_client and self._http_client is not None:

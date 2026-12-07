@@ -2,13 +2,11 @@ from fastapi import APIRouter, HTTPException, status
 
 from app.api.schemas import (
     ErrorResponse,
-    PriceHistoryItem,
-    ProductDetailResponse,
     ProductResponse,
     SearchRequest,
     SearchResponse,
 )
-from app.exceptions import EmptyResultsError, ProductNotFoundError, ProviderError
+from app.exceptions import EmptyResultsError, ProviderError
 from app.logging import get_logger
 from app.services.search_service import SearchService
 
@@ -32,7 +30,7 @@ async def search_products(
     """Search for products by query string."""
     service = SearchService()
     try:
-        products = await service.search(request.query, request.page)
+        result = await service.search(request.query, request.page)
     except EmptyResultsError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -52,11 +50,13 @@ async def search_products(
         )
 
     product_responses = [
-        ProductResponse.model_validate(p) for p in products
+        ProductResponse.model_validate(p) for p in result.products
     ]
     return SearchResponse(
         query=request.query,
-        page=request.page,
-        total=len(product_responses),
+        page=result.page,
+        total=result.total,
+        total_pages=result.total_pages,
+        page_size=result.page_size,
         products=product_responses,
     )
