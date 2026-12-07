@@ -128,11 +128,20 @@ class SearchService:
                     old_price = existing.price
                     existing.title = product.title
                     existing.price = product.price
-                    existing.currency = product.currency
-                    existing.url = product.url
-                    existing.image_url = product.image_url
-                    existing.brand = product.brand
-                    existing.seller = product.seller
+                    existing.currency = product.currency or existing.currency
+                    existing.url = product.url or existing.url
+                    existing.image_url = product.image_url or existing.image_url
+                    # Enriched fields are never clobbered by search-level nulls.
+                    if product.brand is not None:
+                        existing.brand = product.brand
+                    if product.seller is not None:
+                        existing.seller = product.seller
+                    # Promotion fields reflect the latest search listing: overwrite
+                    # (including reset to None/0/False) so finished promotions do
+                    # not linger in the database.
+                    existing.old_price = product.old_price
+                    existing.discount = product.discount
+                    existing.is_red_price = product.is_red_price
 
                     if product.price is not None and old_price != product.price:
                         db.add(

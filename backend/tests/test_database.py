@@ -433,3 +433,124 @@ class TestSaveProducts:
         assert len(result) == 1
         assert result[0].title == "New"
         assert result[0].price == 12.0
+
+from unittest.mock import patch, AsyncMock
+
+
+class TestPromotions:
+    def test_create_product_with_promo(self):
+        db = SessionLocal()
+        try:
+            service = SearchService()
+            service._save_products([
+                Product(
+                    shop="emall", external_id="pr1", title="Promo", price=56.9,
+                    currency="BYN", old_price=81.29, discount=30, is_red_price=True,
+                )
+            ])
+            p = db.query(Product).filter_by(external_id="pr1").first()
+            assert p.price == 56.9
+            assert p.old_price == 81.29
+            assert p.discount == 30
+            assert p.is_red_price is True
+        finally:
+            db.close()
+
+    def test_create_product_without_promo(self):
+        db = SessionLocal()
+        try:
+            service = SearchService()
+            service._save_products([
+                Product(shop="emall", external_id="pr2", title="Normal", price=124.0,
+                        currency="BYN", old_price=None, discount=0, is_red_price=False)
+            ])
+            p = db.query(Product).filter_by(external_id="pr2").first()
+            assert p.old_price is None
+            assert p.discount == 0
+            assert p.is_red_price is False
+        finally:
+            db.close()
+
+    def test_update_promo_price_existing(self):
+        db = SessionLocal()
+        try:
+            service = SearchService()
+            service._save_products([
+                Product(shop="emall", external_id="pr3", title="X", price=100.0,
+                        currency="BYN", old_price=None, discount=0, is_red_price=False)
+            ])
+            service._save_products([
+                Product(shop="emall", external_id="pr3", title="X", price=56.9,
+                        currency="BYN", old_price=81.29, discount=30, is_red_price=True)
+            ])
+            p = db.query(Product).filter_by(external_id="pr3").first()
+            assert p.price == 56.9
+            assert p.old_price == 81.29
+            assert p.discount == 30
+            assert p.is_red_price is True
+        finally:
+            db.close()
+
+    def test_promo_end_resets_fields(self):
+        db = SessionLocal()
+        try:
+            service = SearchService()
+            service._save_products([
+                Product(shop="emall", external_id="pr4", title="X", price=56.9,
+                        currency="BYN", old_price=81.29, discount=30, is_red_price=True)
+            ])
+            service._save_products([
+                Product(shop="emall", external_id="pr4", title="X", price=81.29,
+                        currency="BYN", old_price=None, discount=0, is_red_price=False)
+            ])
+            p = db.query(Product).filter_by(external_id="pr4").first()
+            assert p.price == 81.29
+            assert p.old_price is None
+            assert p.discount == 0
+            assert p.is_red_price is False
+        finally:
+            db.close()
+
+    def test_repeated_search_no_duplicates(self):
+        db = SessionLocal()
+        try:
+            service = SearchService()
+            service._save_products([Product(shop="emall", external_id="pr5", title="X", price=10.0, currency="BYN")])
+            service._save_products([Product(shop="emall", external_id="pr5", title="X", price=10.0, currency="BYN")])
+            cnt = db.query(Product).filter_by(external_id="pr5").count()
+            assert cnt == 1
+        finally:
+            db.close()
+
+    def test_enriched_fields_not_overwritten_by_search(self):
+        db = SessionLocal()
+        try:
+            p = Product(shop="emall", external_id="pr6", title="Old", brand="Samsung",
+                        price=50.0, currency="BYN", image_url="old.png")
+            db.add(p); db.commit(); db.refresh(p); pid = p.id
+        finally:
+            db.close()
+
+        db = SessionLocal()
+        try:
+            service = SearchService()
+            service._save_products([
+                Product(shop="emall", external_id="pr6", title="New", price=60.0,
+                        currency="BYN", image_url=None, brand=None, seller=None,
+                        old_price=70.0, discount=10, is_red_price=True)
+            ])
+        finally:
+            db.close()
+
+        db = SessionLocal()
+        try:
+            p = db.query(Product).filter_by(id=pid).first()
+            assert p.title == "New"
+            assert p.price == 60.0
+            assert p.brand == "Samsung"
+            assert p.image_url == "old.png"
+            assert p.old_price == 70.0
+            assert p.discount == 10
+            assert p.is_red_price is True
+        finally:
+            db.close()

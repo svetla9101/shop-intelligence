@@ -389,3 +389,31 @@ class TestProductDetailsFull:
         assert d["manufacturer_name"] == "Panasonic"
         assert d["mark_type"] == "\u0427\u0435\u0441\u0442\u043d\u044b\u0439 \u0437\u043d\u0430\u043a"
         assert d["opt_discount_rules"][0]["discount"] == 10
+
+class TestOfferToProductPromo:
+    def test_convert_offer_with_promo(self):
+        provider = EmallProvider()
+        offer = {
+            'id': 555555,
+            'name': 'Promo Product',
+            'price': {'price': 56.9, 'old_price': 81.29, 'discount': 30, 'is_red_price': True},
+        }
+        product = provider._offer_to_product(offer)
+        assert product is not None
+        assert product.price == 56.9
+        assert product.old_price == 81.29
+        assert product.discount == 30
+        assert product.is_red_price is True
+
+    def test_convert_offer_normalizes_zero_old_price(self):
+        provider = EmallProvider()
+        offer = {
+            'id': 666666,
+            'name': 'Normal Product',
+            'price': {'price': 124, 'old_price': 0, 'discount': 0, 'is_red_price': False},
+        }
+        product = provider._offer_to_product(offer)
+        assert product is not None
+        assert product.old_price is None
+        assert product.discount == 0
+        assert product.is_red_price is False

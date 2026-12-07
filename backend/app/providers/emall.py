@@ -175,7 +175,9 @@ class EmallProvider(BaseProvider):
                 if isinstance(old_price, str):
                     old_price = old_price.replace(chr(160), "").replace(chr(401), "").strip()
                 try:
-                    result["old_price"] = float(old_price)
+                    parsed_old = float(old_price)
+                    if parsed_old != 0:
+                        result["old_price"] = parsed_old
                 except (TypeError, ValueError):
                     pass
             if price_info.get("discount") is not None:
@@ -294,6 +296,28 @@ class EmallProvider(BaseProvider):
                 except (TypeError, ValueError):
                     price = None
 
+            old_price = price_info.get("old_price")
+            if old_price is not None:
+                if isinstance(old_price, str):
+                    old_price = old_price.replace("\xa0", "").replace(chr(387), "").strip()
+                try:
+                    old_price = float(old_price)
+                except (TypeError, ValueError):
+                    old_price = None
+            if old_price == 0:
+                old_price = None
+
+            discount = price_info.get("discount")
+            if discount is not None:
+                try:
+                    discount = float(discount)
+                except (TypeError, ValueError):
+                    discount = None
+
+            is_red_price = price_info.get("is_red_price")
+            if is_red_price is not None:
+                is_red_price = bool(is_red_price)
+
             currency = "BYN"
 
             images = offer.get("images", [])
@@ -320,6 +344,9 @@ class EmallProvider(BaseProvider):
                 image_url=image_url,
                 brand=brand,
                 seller=seller,
+                old_price=old_price,
+                discount=discount,
+                is_red_price=is_red_price,
             )
         except Exception as exc:
             logger.warning("Failed to convert offer to Product: %s", exc)

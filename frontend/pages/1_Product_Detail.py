@@ -10,6 +10,7 @@ import streamlit as st
 
 from api.client import get_client, APIError
 from config import STREAMLIT_BASE_URL
+from utils import display_discount, format_price_per_measure
 
 st.set_page_config(
     page_title="Product Detail - Shop Intelligence",
@@ -30,6 +31,10 @@ DETAIL_CSS = """
 .price-unit { font-size: 14px; color: #666; margin-left: 10px; }
 .field-label { color: #666; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 4px; }
 .field-value { color: #222; font-size: 15px; margin-bottom: 6px; }
+.kv-row { font-size: 14px; margin: 2px 0; line-height: 1.4; }
+.kv-key { color: #666; font-weight: 600; }
+.kv-val { color: #222; }
+.kv-compact table { font-size: 13px; }
 .badge { display: inline-block; background: #f1f3f4; color: #333; border-radius: 999px; padding: 2px 10px; font-size: 12px; margin: 2px 4px 2px 0; }
 #stSidebarNavItems { display: none; }
 #stSidebar { display: none; }
@@ -48,6 +53,37 @@ def _fmt_dt(value):
         return str(value)
 
 
+_MONTHS_RU = {
+    1: "\u044f\u043d\u0432\u0430\u0440\u044f", 2: "\u0444\u0435\u0432\u0440\u0430\u043b\u044f",
+    3: "\u043c\u0430\u0440\u0442\u0430", 4: "\u0430\u043f\u0440\u0435\u043b\u044f",
+    5: "\u043c\u0430\u044f", 6: "\u0438\u044e\u043d\u044f",
+    7: "\u0438\u044e\u043b\u044f", 8: "\u0430\u0432\u0433\u0443\u0441\u0442\u0430",
+    9: "\u0441\u0435\u043d\u0442\u044f\u0431\u0440\u044f", 10: "\u043e\u043a\u0442\u044f\u0431\u0440\u044f",
+    11: "\u043d\u043e\u044f\u0431\u0440\u044f", 12: "\u0434\u0435\u043a\u0430\u0431\u0440\u044f",
+}
+
+
+def _fmt_date_ru(value):
+    if not value:
+        return None
+    if isinstance(value, str):
+        s = value.strip()
+        for fmt in ("%Y-%m-%d", "%Y-%m-%dT%H:%M:%S", "%d.%m.%Y"):
+            try:
+                from datetime import datetime as _dt
+                dt = _dt.strptime(s[:10], "%Y-%m-%d") if "-" in s[:4] else _dt.strptime(s, fmt)
+                # normalize
+                dt = _dt.strptime(s[:10], "%Y-%m-%d")
+                return f"{dt.day} {_MONTHS_RU[dt.month]} {dt.year}"
+            except Exception:
+                continue
+        return s
+    try:
+        return f"{value.day} {_MONTHS_RU[value.month]} {value.year}"
+    except Exception:
+        return str(value)
+
+
 def _md_cell(value):
     return html.escape(str(value)).replace("|", "\\|")
 
@@ -57,6 +93,16 @@ def _field(label, value):
         return
     st.markdown('<div class="field-label">' + html.escape(str(label)) + '</div>', unsafe_allow_html=True)
     st.markdown('<div class="field-value">' + html.escape(str(value)) + '</div>', unsafe_allow_html=True)
+
+
+def _kv(label, value):
+    if value is None or value == "":
+        return
+    st.markdown(
+        '<div class="kv-row"><span class="kv-key">' + html.escape(str(label))
+        + ':</span> <span class="kv-val">' + html.escape(str(value)) + '</span></div>',
+        unsafe_allow_html=True,
+    )
 
 
 def _kv_table(rows):
@@ -169,8 +215,12 @@ if back_q:
     back_url += "?q=" + quote(back_q)
     if back_p:
         back_url += "&page=" + quote(str(back_p))
-if st.button("\u2190 Back to Search"):
-    st.markdown('<meta http-equiv="refresh" content="0;url=' + back_url + '">', unsafe_allow_html=True)
+st.markdown(
+    '<a href="' + back_url + '" style="display:inline-block;padding:6px 12px;'
+    'border:1px solid #ddd;border-radius:6px;text-decoration:none;color:#1a73e8;">'
+    '\u2190 Back to Search</a>',
+    unsafe_allow_html=True,
+)
 
 if product is not None:
     st.markdown(DETAIL_CSS, unsafe_allow_html=True)
@@ -207,22 +257,20 @@ if product is not None:
                         st.session_state["sel_img"] = (sel + 1) % len(images)
                         st.rerun()
                 st.caption("\u0424\u043e\u0442\u043e " + str(sel + 1) + " \u0438\u0437 " + str(len(images)))
-                shown = min(len(images), 6)
-                tcols = st.columns(shown)
-                for i in range(shown):
-                    with tcols[i]:
-                        if i == sel:
-                            st.markdown(
-                                '<div style="border:2px solid #1a73e8;border-radius:6px;padding:2px;">'
-                                + _img_tag(images[i], ' style="width:100%;height:56px;object-fit:contain;"')
-                                + '</div>',
-                                unsafe_allow_html=True,
-                            )
-                        else:
-                            st.markdown(
-                                _img_tag(images[i], ' style="width:56px;height:56px;object-fit:contain;"'),
-                                unsafe_allow_html=True,
-                            )
+                thumbs = ""
+                for i in range(len(images)):
+                    border = "border:2px solid #1a73e8;" if i == sel else "border:2px solid #e0e0e0;"
+                    thumbs += (
+                        '<div style="flex:0 0 56px;height:56px;margin-right:6px;'
+                        'border-radius:6px;padding:2px;' + border + '">'
+                        + _img_tag(images[i], ' style="width:100%;height:52px;object-fit:contain;"')
+                        + '</div>'
+                    )
+                st.markdown(
+                    '<div style="display:flex;overflow-x:auto;max-width:100%;padding-bottom:4px;">'
+                    + thumbs + '</div>',
+                    unsafe_allow_html=True,
+                )
             else:
                 st.markdown(
                     '<div class="detail-img-box">' + _img_tag(images[0]) + '</div>',
@@ -241,24 +289,39 @@ if product is not None:
         discount = product.get("discount")
 
         if price is not None:
-            price_html = '<div><span class="price-current">\U0001F4B0 ' + html.escape(str(price)) + " " + html.escape(str(currency)) + "</span>"
+            is_red = product.get("is_red_price")
+            has_promo = bool(product.get("old_price")) or (product.get("discount") or 0) > 0
+            price_html = '<div>'
+            if is_red and has_promo:
+                price_html += '<div style="color:#d93025;font-weight:700;font-size:13px;margin-bottom:2px;">\U0001F525 \u0410\u043a\u0446\u0438\u043e\u043d\u043d\u0430\u044f \u0446\u0435\u043d\u0430</div>'
+            price_html += '<span class="price-current"> ' + html.escape(str(price)) + " " + html.escape(str(currency)) + "</span>"
             if old_price:
-                price_html += '<span class="price-old">' + html.escape(str(old_price)) + "</span>"
-            if discount:
-                price_html += '<span class="discount-badge">-' + html.escape(str(discount)) + "%</span>"
-            measure_info = product.get("measure")
-            unit = measure_info.get("measure") if isinstance(measure_info, dict) else None
-            if unit:
-                price_html += '<span class="price-unit">\u0437\u0430 ' + html.escape(str(unit)) + "</span>"
+                price_html += '<span class="price-old">' + html.escape(str(old_price)) + " " + html.escape(str(currency)) + "</span>"
+            disc = display_discount(old_price, price, discount)
+            if disc:
+                price_html += '<span class="discount-badge">-' + html.escape(str(disc)) + "%</span>"
             price_html += "</div>"
+
+            pd = product.get("price_details") if isinstance(product.get("price_details"), dict) else {}
+            measure_info = product.get("measure") if isinstance(product.get("measure"), dict) else {}
+            enabled_amount = bool(measure_info.get("is_enabled_price_per_amount"))
+            if enabled_amount and pd.get("price_per_amount"):
+                ppm = pd.get("price_per_amount")
+                unit = measure_info.get("measure")
+            else:
+                ppm = pd.get("price_per_measure")
+                unit = measure_info.get("price_net_measure") or measure_info.get("measure")
+            ppm_txt = format_price_per_measure(ppm, currency, unit)
+            if ppm_txt:
+                price_html += '<div style="font-size:12px;color:#666;margin-top:2px;">' + html.escape(ppm_txt) + '</div>'
             st.markdown(price_html, unsafe_allow_html=True)
         else:
             st.markdown(
-                '<div class="field-value">\U0001F4B0 \u0426\u0435\u043d\u0430 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430</div>',
+                '<div class="field-value"> \u0426\u0435\u043d\u0430 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0430</div>',
                 unsafe_allow_html=True,
             )
 
-        _field("\u0411\u0440\u0435\u043d\u0434", product.get("brand"))
+        _kv("\u0411\u0440\u0435\u043d\u0434", product.get("brand"))
 
         rating = product.get("rating")
         if isinstance(rating, dict) and rating.get("rating") is not None:
@@ -266,28 +329,42 @@ if product is not None:
             txt = "\u2605 " + str(rating.get("rating"))
             if cnt is not None:
                 txt += " (" + str(cnt) + " \u043e\u0442\u0437\u044b\u0432\u043e\u0432)"
-            _field("\u0420\u0435\u0439\u0442\u0438\u043d\u0433", txt)
+            _kv("\u0420\u0435\u0439\u0442\u0438\u043d\u0433", txt)
 
-        _field("\u041c\u0430\u0433\u0430\u0437\u0438\u043d", product.get("shop"))
-        _field("\u041f\u0440\u043e\u0434\u0430\u0432\u0435\u0446", product.get("seller"))
-        seller_img = _safe_url(_image_url(_nested(raw, "seller", "image")))
-        if seller_img:
-            st.image(seller_img, width=48)
-        _field("\u0421\u0442\u0440\u0430\u043d\u0430", product.get("country"))
-        _field("External ID", product.get("external_id"))
+        _kv("\u041c\u0430\u0433\u0430\u0437\u0438\u043d", product.get("shop"))
+        _kv("\u041f\u0440\u043e\u0434\u0430\u0432\u0435\u0446", product.get("seller"))
+        _kv("\u0421\u0442\u0440\u0430\u043d\u0430", product.get("country"))
 
         url = _safe_url(product.get("url"))
         if url:
-            st.markdown('<div class="field-label">\u0421\u0441\u044b\u043b\u043a\u0430</div>', unsafe_allow_html=True)
             st.markdown(
-                '<div class="field-value"><a href="' + html.escape(url, quote=True)
+                '<div class="kv-row"><span class="kv-key">\u0421\u0441\u044b\u043b\u043a\u0430:</span> <a href="' + html.escape(url, quote=True)
                 + '" target="_blank" rel="noopener noreferrer">\u041e\u0442\u043a\u0440\u044b\u0442\u044c \u043d\u0430 emall.by \u2197</a></div>',
                 unsafe_allow_html=True,
             )
 
-        _field("\u0421\u043e\u0437\u0434\u0430\u043d", _fmt_dt(product.get("created_at")))
-        _field("\u041e\u0431\u043d\u043e\u0432\u043b\u0451\u043d", _fmt_dt(product.get("updated_at")))
-        _field("\u0414\u0435\u0442\u0430\u043b\u0438 \u043e\u0431\u043d\u043e\u0432\u043b\u0435\u043d\u044b", _fmt_dt(product.get("details_updated_at")))
+
+        # Action buttons
+        fav_key = "fav_" + str(product.get("id"))
+        track_key = "track_" + str(product.get("id"))
+        if fav_key not in st.session_state:
+            st.session_state[fav_key] = False
+        if track_key not in st.session_state:
+            st.session_state[track_key] = False
+        btn_cols = st.columns([1, 1, 4])
+        with btn_cols[0]:
+            if st.button("\u2605 \u0412 \u0438\u0437\u0431\u0440\u0430\u043d\u043d\u043e\u0435" if not st.session_state[fav_key] else "\u2605 \u0412 \u0438\u0437\u0431\u0440\u0430\u043d\u043d\u043e\u0435 \u2713"):
+                st.session_state[fav_key] = not st.session_state[fav_key]
+                st.rerun()
+        with btn_cols[1]:
+            if st.button("\U0001F514 \u0421\u043b\u0435\u0434\u0438\u0442\u044c \u0437\u0430 \u0446\u0435\u043d\u043e\u0439" if not st.session_state[track_key] else "\U0001F514 \u041e\u0442\u0441\u043b\u0435\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044f \u2713"):
+                st.session_state[track_key] = not st.session_state[track_key]
+                st.rerun()
+        if st.session_state[fav_key]:
+            st.caption("\u0422\u043e\u0432\u0430\u0440 \u0434\u043e\u0431\u0430\u0432\u043b\u0435\u043d \u0432 \u0438\u0437\u0431\u0440\u0430\u043d\u043d\u043e\u0435 (\u043b\u043e\u043a\u0430\u043b\u044c\u043d\u043e, \u0431\u0435\u0437 \u0441\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u0438\u044f).")
+        if st.session_state[track_key]:
+            st.caption("\u041e\u0442\u0441\u043b\u0435\u0436\u0438\u0432\u0430\u043d\u0438\u0435 \u0446\u0435\u043d\u044b \u0432\u043a\u043b\u044e\u0447\u0435\u043d\u043e (\u043b\u043e\u043a\u0430\u043b\u044c\u043d\u043e).")
+
 
     badges = product.get("badges")
     if badges:
@@ -298,8 +375,6 @@ if product is not None:
                 parts.append('<span class="badge">' + html.escape(str(name)) + "</span>")
         if parts:
             st.markdown("".join(parts), unsafe_allow_html=True)
-
-    st.markdown("---")
 
     avail_rows = []
     if product.get("stock") is not None:
@@ -320,9 +395,9 @@ if product is not None:
     if isinstance(dd, dict) and any(dd.get(k) is not None for k in ("warehouse", "delivery", "express")):
         st.subheader("\U0001F69A \u0414\u043e\u0441\u0442\u0430\u0432\u043a\u0430")
         _kv_table([
-            ("\u0421\u043e \u0441\u043a\u043b\u0430\u0434\u0430", dd.get("warehouse")),
-            ("\u041e\u0431\u044b\u0447\u043d\u0430\u044f", dd.get("delivery")),
-            ("\u042d\u043a\u0441\u043f\u0440\u0435\u0441\u0441", dd.get("express")),
+            ("\u0421\u043e \u0441\u043a\u043b\u0430\u0434\u0430", _fmt_date_ru(dd.get("warehouse"))),
+            ("\u041e\u0431\u044b\u0447\u043d\u0430\u044f", _fmt_date_ru(dd.get("delivery"))),
+            ("\u042d\u043a\u0441\u043f\u0440\u0435\u0441\u0441", _fmt_date_ru(dd.get("express"))),
         ])
 
     desc = product.get("description")
@@ -365,7 +440,7 @@ if product is not None:
             c3.metric("\u041c\u0430\u043a\u0441\u0438\u043c\u0443\u043c", str(max(prices)) + " " + currency)
         for h in history:
             rec = _fmt_dt(h.get("recorded_at")) or "\u2014"
-            st.write("\U0001F4C5 " + rec + " \u2014 \U0001F4B0 " + str(h.get("price")) + " " + currency)
+            st.write("\U0001F4C5 " + rec + " \u2014  " + str(h.get("price")) + " " + currency)
         if len(history) > 1:
             import plotly.graph_objects as go
             dates = [h.get("recorded_at") for h in history]

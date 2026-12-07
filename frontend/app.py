@@ -10,6 +10,7 @@ import streamlit as st
 
 from api.client import get_client, APIError
 from config import APP_TITLE, APP_ICON, STREAMLIT_BASE_URL
+from utils import display_discount
 
 st.set_page_config(
     page_title=APP_TITLE,
@@ -77,6 +78,24 @@ CARD_CSS = """
     margin-bottom: 3px;
     flex-shrink: 0;
 }
+.card-old-price {
+    font-size: 12px;
+    color: #999;
+    text-decoration: line-through;
+    font-weight: 400;
+    margin-left: 6px;
+}
+.card-discount {
+    display: inline-block;
+    background: #fce8e6;
+    color: #d93025;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 4px;
+    padding: 1px 6px;
+    margin-left: 6px;
+    vertical-align: middle;
+}
 .card-meta {
     font-size: 11px;
     color: #666;
@@ -100,17 +119,21 @@ CARD_CSS = """
     display: block;
     text-align: center;
     background: #1a73e8;
-    color: #ffffff;
+    color: #ffffff !important;
     border-radius: 8px;
     padding: 6px 0;
     font-size: 12px;
-    text-decoration: none;
+    text-decoration: none !important;
     margin-top: auto;
     flex-shrink: 0;
+    min-height: 32px;
+    line-height: 1.2;
     transition: background 0.18s;
 }
 .card-btn:hover {
     background: #1557b0;
+    color: #ffffff !important;
+    text-decoration: none !important;
 }
 </style>
 """
@@ -222,11 +245,19 @@ def render_product_card(prod, query=None, page=None):
     parts.append('<div class="card-title">' + html.escape(str(title)) + '</div>')
 
     if price is not None:
-        parts.append('<div class="card-price">\U0001F4B0 ' + html.escape(str(price)) + ' ' + html.escape(str(currency)) + '</div>')
+        card_price = '<div class="card-price"> ' + html.escape(str(price)) + ' ' + html.escape(str(currency))
+        old_price = prod.get("old_price")
+        if old_price:
+            card_price += ' <span class="card-old-price">' + html.escape(str(old_price)) + '</span>'
+        disc = display_discount(old_price, price, prod.get("discount"))
+        if disc:
+            card_price += ' <span class="card-discount">-' + html.escape(str(disc)) + '%</span>'
+        card_price += '</div>'
+        parts.append(card_price)
     else:
         parts.append('<div class="card-price">\u2014</div>')
 
-    parts.append(_card_meta_html('\U0001F3F7\uFE0F', brand))
+    parts.append(_card_meta_html('', brand))
     parts.append(_card_meta_html('\U0001F3EA', seller))
     parts.append('<div class="card-id">ID: ' + html.escape(str(pid)) + ' | emall: ' + html.escape(str(external_id)) + '</div>')
 
@@ -268,7 +299,6 @@ def main():
     with col_q:
         query = st.text_input(
             "Search query",
-            placeholder="e.g. \u0442\u0435\u043B\u0435\u0444\u043E\u043D",
             key="search_query_input",
             label_visibility="collapsed",
         )
@@ -318,8 +348,32 @@ def main():
         if not products:
             st.info("No products found.")
         else:
+            ctrl = st.columns([2, 2, 2, 2])
+            with ctrl[0]:
+                only_discount = st.checkbox("\u0422\u043e\u043b\u044c\u043a\u043e \u0441\u043e \u0441\u043a\u0438\u0434\u043a\u043e\u0439", value=False, key="only_discount")
+            with ctrl[1]:
+                sort_by = st.selectbox(
+                    "\u0421\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u043a\u0430",
+                    ["\u0411\u0435\u0437 \u0441\u043e\u0440\u0442\u0438\u0440\u043e\u0432\u043a\u0438", "\u041f\u043e \u0441\u043a\u0438\u0434\u043a\u0435", "\u041f\u043e \u0446\u0435\u043d\u0435 \u2191", "\u041f\u043e \u0446\u0435\u043d\u0435 \u2193", "\u041f\u043e \u043d\u043e\u0432\u0438\u0437\u043d\u0435"],
+                    key="sort_by",
+                )
+            filtered = products
+            if only_discount:
+                filtered = [p for p in filtered if (p.get("discount") or 0) > 0 or p.get("old_price")]
+            if sort_by == "\u041f\u043e \u0441\u043a\u0438\u0434\u043a\u0435":
+                filtered = sorted(filtered, key=lambda p: (p.get("discount") or 0), reverse=True)
+            elif sort_by == "\u041f\u043e \u0446\u0435\u043d\u0435 \u2191":
+                filtered = sorted(filtered, key=lambda p: (p.get("price") if p.get("price") is not None else float("inf")))
+            elif sort_by == "\u041f\u043e \u0446\u0435\u043d\u0435 \u2193":
+                filtered = sorted(filtered, key=lambda p: (p.get("price") if p.get("price") is not None else -1), reverse=True)
+            elif sort_by == "\u041f\u043e \u043d\u043e\u0432\u0438\u0437\u043d\u0435":
+                filtered = sorted(filtered, key=lambda p: (p.get("id") or 0), reverse=True)
+
             st.markdown(CARD_CSS, unsafe_allow_html=True)
-            render_grid(products, res_query, current_page, ncols=3)
+            if not filtered:
+                st.info("\u041d\u0435\u0442 \u0442\u043e\u0432\u0430\u0440\u043e\u0432, \u043f\u043e\u0434\u0445\u043e\u0434\u044f\u0449\u0438\u0445 \u043f\u043e\u0434 \u0444\u0438\u043b\u044c\u0442\u0440.")
+            else:
+                render_grid(filtered, res_query, current_page, ncols=3)
 
             # Compact pagination via ul/li (no fabricated page numbers)
             st.markdown("---")
